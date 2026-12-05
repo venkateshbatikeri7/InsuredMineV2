@@ -1,0 +1,495 @@
+{
+  "info": {
+    "_postman_id": "f344f24d-bc85-4f7e-a39b-bc0855e4737f",
+    "name": "Policy Platform API (Node.js Assessment)",
+    "description": "Importable Postman Collection for Policy Platform covering:\n- Health check\n- Task 1.1: Worker-thread CSV/XLSX bulk upload\n- Task 1.2: Indexed username policy search (contains / prefix / exact)\n- Task 1.3: Paginated aggregated policies by user\n- Task 2.2: Durable scheduled message insertion (exact date, weekday, and dynamic +1 min test)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "60714338",
+    "_collection_link": "https://go.postman.co/collection/60714338-f344f24d-bc85-4f7e-a39b-bc0855e4737f?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "1. System & Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Server and MongoDB are healthy', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.status).to.eql('ok');",
+                  "    pm.expect(json.pid).to.be.a('number');",
+                  "    pm.expect(json.dbReadyState).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Returns active cluster worker PID, uptime, and MongoDB connection state (1 = connected)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Task 1 - Upload, Search & Aggregation",
+      "item": [
+        {
+          "name": "1.1 Upload CSV / XLSX (Worker Thread)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('All 6 collections upserted', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.summary).to.be.an('object');",
+                  "    pm.expect(json.summary.processedRows).to.be.above(0);",
+                  "    pm.expect(json.summary.collectionsUpserted).to.have.all.keys(",
+                  "        'agents', 'users', 'accounts', 'lobs', 'carriers', 'policies'",
+                  "    );",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "description": "Select your CSV or XLSX file (e.g., data-sheet - Node js Assesment (2) (1).csv)",
+                  "value": ""
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/upload",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "upload"
+              ]
+            },
+            "description": "Uploads a CSV/XLSX sheet using form-data key `file`. Parsed inside a bounded `worker_threads` pool and bulk-upserted across 6 MongoDB collections."
+          },
+          "response": []
+        },
+        {
+          "name": "1.2 Search Policies by Username (Contains)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Response contains paginated policy list', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.data).to.be.an('array');",
+                  "    pm.expect(json.total).to.be.a('number');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/search?username={{username}}&mode=contains&page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "mode",
+                  "value": "contains",
+                  "description": "contains | prefix | exact"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Case-insensitive substring search against `users.firstName` with populated LOB, Carrier, Agent, Account, and User fields."
+          },
+          "response": []
+        },
+        {
+          "name": "1.2 Search Policies by Username (Prefix)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/search?username={{username}}&mode=prefix&page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                },
+                {
+                  "key": "mode",
+                  "value": "prefix"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Anchored prefix search (`^username`) on `users.firstName`."
+          },
+          "response": []
+        },
+        {
+          "name": "1.2 Search Policies by Username (Exact Collation Match)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/search?username={{exactUsername}}&mode=exact&page=1&limit=10",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "{{exactUsername}}"
+                },
+                {
+                  "key": "mode",
+                  "value": "exact"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            },
+            "description": "Exact case-insensitive match leveraging the MongoDB collation index on `users.firstName`."
+          },
+          "response": []
+        },
+        {
+          "name": "1.3 Aggregated Policies by Each User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Aggregated user payload structure is valid', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.totalUsers).to.be.a('number');",
+                  "    pm.expect(json.data).to.be.an('array');",
+                  "    if (json.data.length > 0) {",
+                  "        pm.expect(json.data[0]).to.include.keys('firstName', 'totalPolicies', 'totalPremium', 'policies');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/policies/aggregated?page=1&limit=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "policies",
+                "aggregated"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Returns paginated users with their aggregated `policies`, `totalPolicies`, and `totalPremium`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Task 2 - Durable Message Scheduler",
+      "item": [
+        {
+          "name": "2.2 Schedule Message (+1 Minute From Now - Auto)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const target = new Date(Date.now() + 60 * 1000);",
+                  "const yyyy = target.getFullYear();",
+                  "const mm = String(target.getMonth() + 1).padStart(2, '0');",
+                  "const dd = String(target.getDate()).padStart(2, '0');",
+                  "const hh = String(target.getHours()).padStart(2, '0');",
+                  "const min = String(target.getMinutes()).padStart(2, '0');",
+                  "const ss = String(target.getSeconds()).padStart(2, '0');",
+                  "pm.variables.set('dynamicDay', `${yyyy}-${mm}-${dd}`);",
+                  "pm.variables.set('dynamicTime', `${hh}:${min}:${ss}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 202 Accepted', function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});",
+                  "pm.test('Returns durable jobId and scheduledFor timestamp', function () {",
+                  "    const json = pm.response.json();",
+                  "    pm.expect(json.jobId).to.be.a('string');",
+                  "    pm.expect(json.scheduledFor).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Live test message scheduled 1 minute from now\",\n  \"day\": \"{{dynamicDay}}\",\n  \"time\": \"{{dynamicTime}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/messages/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "messages",
+                "schedule"
+              ]
+            },
+            "description": "Pre-request script automatically computes `dynamicDay` and `dynamicTime` 60 seconds in the future so you can test DB insertion into `messages` right away."
+          },
+          "response": []
+        },
+        {
+          "name": "2.2 Schedule Message (By Exact Date YYYY-MM-DD)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 202 Accepted', function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Policy renewal reminder\",\n  \"day\": \"{{scheduleDate}}\",\n  \"time\": \"{{scheduleTime}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/messages/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "messages",
+                "schedule"
+              ]
+            },
+            "description": "Schedules a message for a specific future calendar date (`YYYY-MM-DD`) and 24-hour time (`HH:mm` or `HH:mm:ss`)."
+          },
+          "response": []
+        },
+        {
+          "name": "2.2 Schedule Message (By Weekday Name)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 202 Accepted', function () {",
+                  "    pm.response.to.have.status(202);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Monday morning policy sync\",\n  \"day\": \"Monday\",\n  \"time\": \"10:30\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/messages/schedule",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "messages",
+                "schedule"
+              ]
+            },
+            "description": "Schedules a message for the next upcoming occurrence of the given weekday (`Sunday` through `Saturday`)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000"
+    },
+    {
+      "key": "username",
+      "value": "Lura"
+    },
+    {
+      "key": "exactUsername",
+      "value": "CARLOS ANTUNEZ"
+    },
+    {
+      "key": "scheduleDate",
+      "value": "2026-12-10"
+    },
+    {
+      "key": "scheduleTime",
+      "value": "14:30"
+    }
+  ]
+}
